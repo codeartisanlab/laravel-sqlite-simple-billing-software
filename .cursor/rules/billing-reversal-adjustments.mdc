@@ -1,0 +1,24 @@
+---
+description: Rules for handling invoice modifications, reversals, credit notes, and debit notes to ensure an immutable audit trail.
+globs: **/*invoice*, **/*billing*, **/*credit-note*, **/*debit-note*
+alwaysApply: false
+---
+
+# Billing Reversal & Adjustment Standards
+
+## 1. Core Philosophy
+* **Immutability:** Once an invoice is marked as `SENT`, `PAID`, or `PROCESSED`, it MUST NOT be deleted or edited directly in the database.
+* **Audit Trail:** Any adjustment to a finalized financial record must be performed via a balancing document (Credit Note or Debit Note).
+
+## 2. Technical Requirements
+* **Database Constraints:**
+  - Invoices have statuses: `DRAFT`, `SENT`, `PAID`, `VOIDED`.
+  - Credit Notes must reference an `invoice_id`.
+  - Ensure a custom, sequential naming convention for Credit/Debit notes (e.g., `CN-2026-0001`).
+* **Calculation Rule:**
+  - Customer Balance = (Sum of Active Invoices) - (Sum of Credit Notes) + (Sum of Debit Notes).
+
+## 3. Code Generation Guardrails
+* NEVER generate a SQL `UPDATE` or `DELETE` statement that alters the `total_amount` or item quantities of a finalized invoice.
+* When a user requests to "cancel", "undo", or "fix" an invoice, always generate a workflow that creates a matching **Credit Note** instead.
+* Always enforce database transactions (`multi-row updates/inserts`) when generating a Credit Note to ensure both the note is created and the target invoice status/balance is safely updated simultaneously.

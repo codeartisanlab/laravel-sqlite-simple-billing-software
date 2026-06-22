@@ -17,39 +17,38 @@
 <body>
 @php
     $items = $invoice->line_items;
-    $baseAmount = (float) $items->sum('amount');
+    $baseAmount = (float) $tax['taxable_amount'];
+    $cgst = (float) $tax['cgst'];
+    $sgst = (float) $tax['sgst'];
+    $igst = (float) $tax['igst'];
+    $totalTax = (float) $tax['total_tax'];
+    $grandTotal = (float) $tax['grand_total'];
     $placeOfSupply = $invoice->is_local ? ($invoice->client_state ?: 'Punjab') . ', India' : 'Riyadh, Saudi Arabia';
-    $tax = 0;
-    $cgst = 0;
-    $sgst = 0;
-    $igst = 0;
-    $signaturePath = public_path('signature-rotated.jpeg');
-    $signatureData = file_exists($signaturePath)
-        ? 'data:image/jpeg;base64,' . base64_encode(file_get_contents($signaturePath))
-        : null;
-
-    if ($invoice->apply_gst && $invoice->tax_type === 'CGST_SGST') {
-        $cgst = round($baseAmount * 0.09, 2);
-        $sgst = round($baseAmount * 0.09, 2);
-        $tax = $cgst + $sgst;
-    } elseif ($invoice->apply_gst && $invoice->tax_type === 'IGST') {
-        $igst = round($baseAmount * 0.18, 2);
-        $tax = $igst;
-    }
+    $signatureData = $company->signatureBase64();
+    $logoData = $company->logoBase64();
+    $halfRate = $company->default_gst_rate / 2;
 @endphp
 
 <div class="header">
-    <div class="company-name">{{ env('COMPANY_NAME') }}</div>
+    @if($logoData)
+        <div style="margin-bottom: 8px;">
+            <img src="{{ $logoData }}" alt="Logo" style="height: 60px; width: auto;">
+        </div>
+    @endif
+    <div class="company-name">{{ $company->company_name }}</div>
+    @if($company->branch_name)
+        <div style="font-size: 14px; font-weight: bold; margin-top: 2px;">{{ $company->branch_name }}</div>
+    @endif
     <div style="font-size: 16px; font-weight: bold; margin-top: 4px;">
         {{ $invoice->invoice_type === 'proforma_invoice' ? 'PROFORMA INVOICE' : 'TAX INVOICE' }}
     </div>
     <div>
-        GSTIN: {{ env('COMPANY_GSTIN') }}
-        @if(!$invoice->is_local)
-            | LUT: {{ env('COMPANY_LUT') }}
+        GSTIN: {{ $company->gstin }}
+        @if(!$invoice->is_local && $company->lut)
+            | LUT: {{ $company->lut }}
         @endif
     </div>
-    <div>{{ env('COMPANY_ADDRESS') }}</div>
+    <div>{{ $company->address }}</div>
 </div>
 
 <table class="details-row">
@@ -67,7 +66,7 @@
         </td>
         <td style="text-align: right;">
             <strong>INVOICE NO:</strong> {{ $invoice->invoice_no }}<br>
-            <strong>DATE:</strong> {{ date('d-M-Y', strtotime($invoice->invoice_date)) }}<br>
+            <strong>DATE:</strong> {{ $invoice->invoice_date->format('d-M-Y') }}<br>
             <strong>PLACE OF SUPPLY:</strong> {{ $placeOfSupply }}
         </td>
     </tr>
@@ -94,16 +93,16 @@
 
         @if($invoice->apply_gst && $invoice->tax_type === 'CGST_SGST')
             <tr>
-                <td colspan="3" style="text-align: right;">CGST (9%)</td>
+                <td colspan="3" style="text-align: right;">CGST ({{ $halfRate }}%)</td>
                 <td style="text-align: right;">Rs.{{ number_format($cgst, 2) }}</td>
             </tr>
             <tr>
-                <td colspan="3" style="text-align: right;">SGST (9%)</td>
+                <td colspan="3" style="text-align: right;">SGST ({{ $halfRate }}%)</td>
                 <td style="text-align: right;">Rs.{{ number_format($sgst, 2) }}</td>
             </tr>
         @elseif($invoice->apply_gst && $invoice->tax_type === 'IGST')
             <tr>
-                <td colspan="3" style="text-align: right;">IGST (18%)</td>
+                <td colspan="3" style="text-align: right;">IGST ({{ $company->default_gst_rate }}%)</td>
                 <td style="text-align: right;">Rs.{{ number_format($igst, 2) }}</td>
             </tr>
         @endif
@@ -111,7 +110,7 @@
         <tr style="background: #f4f4f4;">
             <td colspan="3" style="text-align: right;"><strong>Grand Total</strong></td>
             <td style="text-align: right;">
-                <strong>{{ $invoice->is_local ? 'Rs.' : '$' }}{{ number_format($baseAmount + $tax, 2) }}</strong>
+                <strong>{{ $invoice->is_local ? 'Rs.' : '$' }}{{ number_format($grandTotal, 2) }}</strong>
             </td>
         </tr>
     </tbody>
@@ -122,12 +121,12 @@
     <strong>GST Calculation:</strong><br>
     Taxable Value: <strong>Rs.{{ number_format($baseAmount, 2) }}</strong><br>
     @if($invoice->tax_type === 'CGST_SGST')
-        CGST @ 9%: <strong>Rs.{{ number_format($cgst, 2) }}</strong><br>
-        SGST @ 9%: <strong>Rs.{{ number_format($sgst, 2) }}</strong><br>
+        CGST @ {{ $halfRate }}%: <strong>Rs.{{ number_format($cgst, 2) }}</strong><br>
+        SGST @ {{ $halfRate }}%: <strong>Rs.{{ number_format($sgst, 2) }}</strong><br>
     @elseif($invoice->tax_type === 'IGST')
-        IGST @ 18%: <strong>Rs.{{ number_format($igst, 2) }}</strong><br>
+        IGST @ {{ $company->default_gst_rate }}%: <strong>Rs.{{ number_format($igst, 2) }}</strong><br>
     @endif
-    Invoice Total: <strong>Rs.{{ number_format($baseAmount + $tax, 2) }}</strong>
+    Invoice Total: <strong>Rs.{{ number_format($grandTotal, 2) }}</strong>
 </div>
 @endif
 
@@ -136,7 +135,7 @@
     <strong>Declaration:</strong><br>
     Supply of services meant for export under bond or letter of undertaking (LUT) without payment of integrated tax. <br>
     <span style="color: #555;">
-        LUT Details: <strong>Filed on {{ env('COMPANY_LUT_DATE', '29/07/2025') }} for FY {{ env('COMPANY_LUT_FY', '2025-26') }}</strong>
+        LUT Details: <strong>Filed on {{ $company->lut_date }} for FY {{ $company->lut_fy }}</strong>
     </span>
     <hr style="margin: 5px 0; border: 0; border-top: 1px solid #eee;">
     <strong>Foreign Currency Conversion:</strong><br>
@@ -147,15 +146,15 @@
 
 <div class="payment-instructions">
     <p><strong>PAYMENT INSTRUCTIONS:</strong></p>
-    <p>Beneficiary: <strong>Code Artisan lab (Suraj Kumar)</strong></p>
-    <p>Bank: KOTAK MAHINDRA BANK | Branch: GILL ROAD - LUDHIANA</p>
-    <p>Account No: 9250108023 | IFSC: KKBK0003902</p>
-    <p>SWIFT Code: KKBKINBB | UPI ID: codeartisanlab@kotak</p>
+    <p>Beneficiary: <strong>{{ $company->beneficiary }}</strong></p>
+    <p>Bank: {{ $company->bank_name }} | Branch: {{ $company->bank_branch }}</p>
+    <p>Account No: {{ $company->account_no }} | IFSC: {{ $company->ifsc }}</p>
+    <p>SWIFT Code: {{ $company->swift }} | UPI ID: {{ $company->upi }}</p>
 </div>
 
 <div style="margin-top: 50px; text-align: right;">
     <div style="display: inline-block; text-align: center;">
-        <p style="margin-bottom: 40px;">For <strong>{{ env('COMPANY_NAME') }}</strong></p>
+        <p style="margin-bottom: 40px;">For <strong>{{ $company->company_name }}</strong></p>
         @if($signatureData)
             <div style="height: 70px; margin-bottom: 6px;">
                 <img src="{{ $signatureData }}" alt="Signature" style="height: 70px; width: auto;">
