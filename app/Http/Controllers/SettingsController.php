@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceLayout;
 use App\Models\CompanySetting;
 use App\Services\DataExportService;
 use App\Services\DataImportService;
+use App\Services\GstCalculator;
+use App\Support\InvoicePreviewFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,8 +16,17 @@ class SettingsController extends Controller
     public function edit()
     {
         $settings = CompanySetting::current();
+        $layoutPreviewInvoice = InvoicePreviewFactory::sampleForCompany($settings);
+        $layoutPreviewTax = GstCalculator::forInvoice($layoutPreviewInvoice);
+        $layoutPreviewLayout = old('invoice_layout', $settings->invoice_layout ?? 'classic');
 
-        return view('settings.edit', compact('settings'));
+        return view('settings.edit', [
+            'settings' => $settings,
+            'invoiceLayouts' => InvoiceLayout::cases(),
+            'layoutPreviewInvoice' => $layoutPreviewInvoice,
+            'layoutPreviewTax' => $layoutPreviewTax,
+            'layoutPreviewLayout' => $layoutPreviewLayout,
+        ]);
     }
 
     public function update(Request $request)
@@ -37,6 +49,7 @@ class SettingsController extends Controller
             'invoice_prefix' => 'required|string|max:50',
             'financial_year' => 'required|string|max:20',
             'default_gst_rate' => 'required|numeric|min:0|max:100',
+            'invoice_layout' => 'required|in:classic,modern,minimal',
             'logo' => 'nullable|image|max:2048',
             'signature' => 'nullable|image|max:2048',
         ]);
@@ -62,6 +75,20 @@ class SettingsController extends Controller
         $settings->update($validated);
 
         return redirect()->route('settings.edit')->with('status', 'Company settings saved successfully.');
+    }
+
+    public function layoutPreview(Request $request)
+    {
+        $request->validate([
+            'layout' => 'nullable|in:classic,modern,minimal',
+        ]);
+
+        $company = CompanySetting::current();
+        $invoice = InvoicePreviewFactory::sampleForCompany($company);
+        $tax = GstCalculator::forInvoice($invoice);
+        $previewLayout = $company->resolveInvoiceLayout($request->get('layout'))->value;
+
+        return view('invoices.partials.document-preview', compact('invoice', 'company', 'tax', 'previewLayout'));
     }
 
     public function export(DataExportService $exporter)

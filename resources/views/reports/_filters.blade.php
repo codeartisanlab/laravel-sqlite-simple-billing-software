@@ -30,6 +30,12 @@
             </select>
         </div>
     @endif
+    @if(!isset($fy))
+        <div class="min-w-[200px] flex-1">
+            <label class="glass-label">Search</label>
+            <input type="search" name="search" value="{{ $search ?? '' }}" placeholder="Search…" class="glass-input">
+        </div>
+    @endif
     <button type="submit" class="btn-primary">Apply</button>
     @if(request()->routeIs('reports.*'))
         <a href="{{ request()->fullUrlWithQuery(['export' => 'json']) }}" class="btn-secondary">Export JSON</a>

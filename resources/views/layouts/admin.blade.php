@@ -10,17 +10,11 @@
     @stack('head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="app-bg min-h-screen" @if(request()->routeIs('invoices.create')) data-page="invoice-create" @endif>
+<body class="app-bg min-h-screen" @if(request()->routeIs('invoices.create')) data-page="invoice-create" @elseif(request()->routeIs('invoices.edit')) data-page="invoice-edit" @endif>
     <div class="flex min-h-screen">
-        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-white/10 bg-slate-950/60 backdrop-blur-2xl transition-transform lg:static lg:translate-x-0">
-            <div class="flex h-16 items-center gap-3 border-b border-white/10 px-6">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                </div>
-                <div>
-                    <p class="text-sm font-semibold text-white">Code Artisan Lab</p>
-                    <p class="text-xs text-slate-500">Billing Suite</p>
-                </div>
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-slate-200/80 bg-white/75 backdrop-blur-2xl transition-transform lg:static lg:translate-x-0">
+            <div class="flex h-16 items-center border-b border-slate-200 px-6">
+                @include('partials.app-brand', ['subtitle' => 'Billing Suite'])
             </div>
 
             <nav class="flex-1 space-y-1 p-4">
@@ -46,11 +40,11 @@
                 </a>
             </nav>
 
-            <div class="border-t border-white/10 p-4">
+            <div class="border-t border-slate-200 p-4">
                 <div class="glass-panel px-4 py-3">
                     <p class="text-xs text-slate-500">Signed in as</p>
-                    <p class="truncate text-sm font-medium text-white">{{ auth()->user()->name }}</p>
-                    <p class="truncate text-xs text-slate-400">{{ auth()->user()->email }}</p>
+                    <p class="truncate text-sm font-medium text-slate-900">{{ auth()->user()->name }}</p>
+                    <p class="truncate text-xs text-slate-500">{{ auth()->user()->email }}</p>
                 </div>
                 <form action="{{ route('logout') }}" method="POST" class="mt-3">
                     @csrf
@@ -59,37 +53,39 @@
             </div>
         </aside>
 
-        <div id="sidebarOverlay" class="fixed inset-0 z-30 hidden bg-black/50 lg:hidden"></div>
+        <div id="sidebarOverlay" class="fixed inset-0 z-30 hidden bg-slate-900/20 lg:hidden"></div>
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="sticky top-0 z-20 border-b border-white/10 bg-slate-950/40 backdrop-blur-xl">
+            <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/60 backdrop-blur-xl">
                 <div class="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
                     <div class="flex items-center gap-4">
-                        <button id="sidebarToggle" type="button" class="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white lg:hidden">
+                        <button id="sidebarToggle" type="button" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden">
                             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6h16M4 12h16M4 18h16"/></svg>
                         </button>
                         <div>
-                            <h1 class="text-lg font-semibold text-white">@yield('page-title', 'Dashboard')</h1>
+                            <h1 class="text-lg font-semibold text-slate-900">@yield('page-title', 'Dashboard')</h1>
                             @hasSection('page-subtitle')
-                                <p class="text-sm text-slate-400">@yield('page-subtitle')</p>
+                                <p class="text-sm text-slate-500">@yield('page-subtitle')</p>
                             @endif
                         </div>
                     </div>
                     <div class="text-right text-xs text-slate-500">
-                        FY {{ \App\Models\CompanySetting::current()->financial_year }}
+                        FY {{ $company->financial_year }}
                     </div>
                 </div>
             </header>
 
             <main class="flex-1 p-4 sm:p-6 lg:p-8 @yield('main-class')">
                 @if (session('status'))
-                    <div class="mb-6 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                    <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                         {{ session('status') }}
                     </div>
                 @endif
 
                 @yield('content')
             </main>
+
+            @include('partials.app-footer')
         </div>
     </div>
 

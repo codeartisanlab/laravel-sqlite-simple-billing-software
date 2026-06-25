@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceLayout;
 use App\Enums\InvoiceStatus;
 use App\Models\CompanySetting;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,14 +17,14 @@ class Invoice extends Model
         'client_id', 'invoice_no', 'invoice_date', 'invoice_type', 'status', 'client_name', 'client_address',
         'client_contact_number', 'usd_amount', 'taxable_amount', 'cgst_amount', 'sgst_amount',
         'igst_amount', 'grand_total', 'exchange_rate', 'client_state', 'is_local',
-        'apply_gst', 'tax_type', 'purpose_code', 'bank_receipt', 'client_gstin',
+        'apply_gst', 'tax_type', 'purpose_code', 'invoice_layout', 'bank_receipt', 'client_gstin',
     ];
 
     protected static array $immutableFields = [
         'invoice_no', 'invoice_date', 'invoice_type', 'client_id', 'client_name', 'client_address',
         'client_contact_number', 'usd_amount', 'taxable_amount', 'cgst_amount', 'sgst_amount',
         'igst_amount', 'grand_total', 'exchange_rate', 'client_state', 'is_local',
-        'apply_gst', 'tax_type', 'purpose_code', 'client_gstin',
+        'apply_gst', 'tax_type', 'purpose_code', 'invoice_layout', 'client_gstin',
     ];
 
     protected function casts(): array
@@ -100,9 +101,39 @@ class Invoice extends Model
         ]);
     }
 
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        if (! $term = trim((string) $term)) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $q) use ($term) {
+            $q->where('invoice_no', 'like', "%{$term}%")
+                ->orWhere('client_name', 'like', "%{$term}%");
+        });
+    }
+
     public function isEditable(): bool
     {
         return $this->status->isEditable();
+    }
+
+    public function effectiveLayout(): InvoiceLayout
+    {
+        if ($this->invoice_layout) {
+            return InvoiceLayout::tryFrom($this->invoice_layout) ?? CompanySetting::current()->invoiceLayout();
+        }
+
+        return CompanySetting::current()->invoiceLayout();
+    }
+
+    public function layoutViewFor(string $channel, ?string $override = null): string
+    {
+        $layout = $override
+            ? (InvoiceLayout::tryFromString($override) ?? $this->effectiveLayout())
+            : $this->effectiveLayout();
+
+        return 'invoices.layouts.'.$layout->value.'.'.$channel;
     }
 
     public function getLineItemsAttribute()

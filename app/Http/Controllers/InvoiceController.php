@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceLayout;
 use App\Enums\InvoiceStatus;
 use App\Models\Client;
 use App\Models\CompanySetting;
 use App\Models\Invoice;
 use App\Services\CustomerBalanceService;
 use App\Services\GstCalculator;
+use App\Support\InvoicePreviewFactory;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,7 @@ class InvoiceController extends Controller
     {
         $selectedMonth = $request->get('month');
         $statusFilter = $request->get('status');
+        $search = $request->get('search');
 
         $query = Invoice::query();
 
@@ -30,12 +33,17 @@ class InvoiceController extends Controller
             $query->where('status', $statusFilter);
         }
 
-        $invoices = $query->with('items')->orderByDesc('invoice_date')->get();
+        $invoices = $query
+            ->search($search)
+            ->with('items')
+            ->orderByDesc('invoice_date')
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('invoices.index', compact('invoices', 'selectedMonth', 'statusFilter'));
+        return view('invoices.index', compact('invoices', 'selectedMonth', 'statusFilter', 'search'));
     }
 
-    public function show(Invoice $invoice, CustomerBalanceService $balanceService)
+    public function show(Request $request, Invoice $invoice, CustomerBalanceService $balanceService)
     {
         $invoice->load(['items', 'creditNotes.items', 'debitNotes.items', 'client']);
         $company = CompanySetting::current();
@@ -43,8 +51,23 @@ class InvoiceController extends Controller
         $clientBalance = $invoice->client_id
             ? $balanceService->forClient($invoice->client_id)
             : 0.0;
+        $effectiveLayout = $invoice->effectiveLayout();
+        $activeLayout = $request->get('layout')
+            ? (InvoiceLayout::tryFromString($request->get('layout')) ?? $effectiveLayout)
+            : $effectiveLayout;
+        $previewLayout = $activeLayout->value;
+        $invoiceLayouts = InvoiceLayout::cases();
 
-        return view('invoices.show', compact('invoice', 'company', 'tax', 'clientBalance'));
+        return view('invoices.show', compact(
+            'invoice',
+            'company',
+            'tax',
+            'clientBalance',
+            'previewLayout',
+            'activeLayout',
+            'effectiveLayout',
+            'invoiceLayouts',
+        ));
     }
 
     public function create()
@@ -63,9 +86,19 @@ class InvoiceController extends Controller
         });
 
         $suggestedInvoiceNo = Invoice::getNextInvoiceNumber();
-        $defaultGstRate = CompanySetting::current()->default_gst_rate;
+        $company = CompanySetting::current();
+        $defaultGstRate = $company->default_gst_rate;
+        $defaultInvoiceLayout = $company->invoice_layout ?? 'classic';
+        $invoiceLayouts = InvoiceLayout::cases();
 
-        return view('invoices.create', compact('clients', 'clientOptions', 'suggestedInvoiceNo', 'defaultGstRate'));
+        return view('invoices.create', compact(
+            'clients',
+            'clientOptions',
+            'suggestedInvoiceNo',
+            'defaultGstRate',
+            'defaultInvoiceLayout',
+            'invoiceLayouts',
+        ));
     }
 
     public function edit(Invoice $invoice)
@@ -90,9 +123,24 @@ class InvoiceController extends Controller
         });
 
         $invoice->load('items');
-        $defaultGstRate = CompanySetting::current()->default_gst_rate;
+        $company = CompanySetting::current();
+        $defaultGstRate = $company->default_gst_rate;
+        $defaultInvoiceLayout = $company->invoice_layout ?? 'classic';
+        $invoiceLayouts = InvoiceLayout::cases();
+        $layoutPreviewTax = GstCalculator::forInvoice($invoice);
+        $layoutPreviewLayout = $invoice->invoice_layout ?? $defaultInvoiceLayout;
 
-        return view('invoices.edit', compact('invoice', 'clients', 'clientOptions', 'defaultGstRate'));
+        return view('invoices.edit', compact(
+            'invoice',
+            'clients',
+            'clientOptions',
+            'defaultGstRate',
+            'defaultInvoiceLayout',
+            'invoiceLayouts',
+            'company',
+            'layoutPreviewTax',
+            'layoutPreviewLayout',
+        ));
     }
 
     public function gstPreview(Request $request)
@@ -110,6 +158,56 @@ class InvoiceController extends Controller
                 $request->boolean('apply_gst')
             )
         );
+    }
+
+    public function preview(Request $request)
+    {
+        $request->validate([
+            'layout' => 'nullable|in:classic,modern,minimal',
+            'invoice_no' => 'nullable|string|max:50',
+            'invoice_date' => 'nullable|date',
+            'invoice_type' => 'nullable|in:tax_invoice,proforma_invoice',
+            'client_name' => 'nullable|string|max:255',
+            'client_contact_number' => 'nullable|string|max:30',
+            'client_address' => 'nullable|string',
+            'client_state' => 'nullable|string',
+            'apply_gst' => 'nullable|boolean',
+            'exchange_rate' => 'nullable|numeric|min:0.0001',
+            'client_gstin' => 'nullable|string|max:20',
+            'purpose_code' => 'nullable|string|max:255',
+            'items' => 'nullable|array',
+            'items.*.description' => 'nullable|string|max:255',
+            'items.*.amount' => 'nullable|numeric|min:0',
+        ]);
+
+        $company = CompanySetting::current();
+        $invoice = InvoicePreviewFactory::fromWizardRequest($request, $company);
+        $tax = GstCalculator::forInvoice($invoice);
+        $previewLayout = $company->resolveInvoiceLayout($request->get('layout'))->value;
+
+        return view('invoices.partials.document-preview', compact('invoice', 'company', 'tax', 'previewLayout'));
+    }
+
+    public function applyLayout(Request $request, Invoice $invoice)
+    {
+        if (! $invoice->isEditable()) {
+            return back()->with('status', 'Only draft invoices can change layout.');
+        }
+
+        $validated = $request->validate([
+            'invoice_layout' => 'nullable|in:classic,modern,minimal',
+            'use_company_layout' => 'nullable|boolean',
+        ]);
+
+        $layout = $request->boolean('use_company_layout')
+            ? null
+            : ($validated['invoice_layout'] ?? null);
+
+        $invoice->update(['invoice_layout' => $layout]);
+
+        return redirect()
+            ->route('invoices.show', $invoice)
+            ->with('status', 'Invoice layout updated.');
     }
 
     public function store(Request $request)
@@ -206,7 +304,7 @@ class InvoiceController extends Controller
         $company = CompanySetting::current();
         $tax = GstCalculator::forInvoice($invoice);
 
-        $pdf = Pdf::loadView('pdf-template', compact('invoice', 'company', 'tax'));
+        $pdf = Pdf::loadView($invoice->layoutViewFor('pdf'), compact('invoice', 'company', 'tax'));
 
         $safeName = str_replace(['/', '\\'], '-', $invoice->invoice_no);
 
@@ -283,6 +381,9 @@ class InvoiceController extends Controller
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string|max:255',
             'items.*.amount' => 'required|numeric|min:0.01',
+            'invoice_layout' => 'nullable|in:classic,modern,minimal',
+            'use_company_layout' => 'nullable|boolean',
+            'save_layout_as_default' => 'nullable|boolean',
         ]);
 
         $items = collect($request->input('items', []))
@@ -357,7 +458,16 @@ class InvoiceController extends Controller
                 'tax_type' => $tax['tax_type'],
                 'client_gstin' => $request->client_gstin,
                 'purpose_code' => $request->purpose_code ?: $defaultPurpose,
+                'invoice_layout' => $request->boolean('use_company_layout')
+                    ? null
+                    : $request->input('invoice_layout'),
             ];
+
+            if ($request->boolean('save_layout_as_default') && $request->filled('invoice_layout')) {
+                CompanySetting::current()->update([
+                    'invoice_layout' => $request->input('invoice_layout'),
+                ]);
+            }
 
             if ($invoice) {
                 $invoice->update($payload);

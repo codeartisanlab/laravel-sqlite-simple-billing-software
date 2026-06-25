@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceLayout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
@@ -29,6 +30,7 @@ class CompanySetting extends Model
         'debit_note_prefix',
         'financial_year',
         'default_gst_rate',
+        'invoice_layout',
     ];
 
     protected function casts(): array
@@ -71,7 +73,30 @@ class CompanySetting extends Model
             'debit_note_prefix' => 'DN-2026-',
             'financial_year' => '2025-26',
             'default_gst_rate' => 18,
+            'invoice_layout' => 'classic',
         ];
+    }
+
+    public function invoiceLayout(): InvoiceLayout
+    {
+        return InvoiceLayout::tryFrom($this->invoice_layout) ?? InvoiceLayout::Classic;
+    }
+
+    public function invoiceLayoutView(string $channel): string
+    {
+        return 'invoices.layouts.'.$this->invoiceLayout()->value.'.'.$channel;
+    }
+
+    public function resolveInvoiceLayout(?string $override): InvoiceLayout
+    {
+        return InvoiceLayout::tryFromString($override) ?? $this->invoiceLayout();
+    }
+
+    public function invoiceLayoutViewFor(?string $override, string $channel): string
+    {
+        $layout = $this->resolveInvoiceLayout($override);
+
+        return 'invoices.layouts.'.$layout->value.'.'.$channel;
     }
 
     public function logoUrl(): ?string

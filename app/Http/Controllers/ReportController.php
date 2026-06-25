@@ -6,7 +6,10 @@ use App\Models\Client;
 use App\Models\CompanySetting;
 use App\Services\ReportService;
 use App\Support\FinancialYear;
+use App\Support\PaginatesCollections;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ReportController extends Controller
 {
@@ -19,6 +22,7 @@ class ReportController extends Controller
     {
         [$from, $to] = $this->resolveDateRange($request);
         $clientId = $request->integer('client_id') ?: null;
+        $search = $request->get('search');
 
         $rows = $reports->partyWise($from, $to, $clientId);
         $clients = $reports->clientsForFilter();
@@ -32,8 +36,24 @@ class ReportController extends Controller
             ]);
         }
 
+        $filteredRows = $this->filterPartyRows($rows, $search, (bool) $clientId);
+        $paginatedRows = PaginatesCollections::paginate($filteredRows, $request, 15);
+
+        $partyInvoices = null;
+        if ($partyDetail) {
+            $invoices = collect($partyDetail['invoices']);
+            if ($search = trim((string) $search)) {
+                $needle = Str::lower($search);
+                $invoices = $invoices->filter(
+                    fn ($invoice) => Str::contains(Str::lower($invoice->invoice_no), $needle)
+                );
+            }
+            $partyInvoices = PaginatesCollections::paginate($invoices, $request, 15, 'invoice_page');
+        }
+
         return view('reports.party-wise', compact(
-            'rows',
+            'paginatedRows',
+            'partyInvoices',
             'clients',
             'from',
             'to',
@@ -41,12 +61,14 @@ class ReportController extends Controller
             'selectedClient',
             'partyStats',
             'partyDetail',
+            'search',
         ));
     }
 
     public function sales(Request $request, ReportService $reports)
     {
         [$from, $to] = $this->resolveDateRange($request);
+        $search = $request->get('search');
 
         $rows = $reports->salesByDate($from, $to);
 
@@ -56,7 +78,10 @@ class ReportController extends Controller
             ]);
         }
 
-        return view('reports.sales', compact('rows', 'from', 'to'));
+        $filteredRows = $this->filterSalesRows($rows, $search);
+        $paginatedRows = PaginatesCollections::paginate($filteredRows, $request, 15);
+
+        return view('reports.sales', compact('paginatedRows', 'from', 'to', 'search'));
     }
 
     public function financialYear(Request $request, ReportService $reports)
@@ -83,5 +108,34 @@ class ReportController extends Controller
             $request->get('from') ?: now()->startOfMonth()->toDateString(),
             $request->get('to') ?: now()->toDateString(),
         ];
+    }
+
+    private function filterPartyRows($rows, ?string $search, bool $clientSelected)
+    {
+        if ($clientSelected || ! ($search = trim((string) $search))) {
+            return $rows;
+        }
+
+        $needle = Str::lower($search);
+
+        return $rows->filter(
+            fn (array $row) => Str::contains(Str::lower($row['client_name']), $needle)
+        )->values();
+    }
+
+    private function filterSalesRows($rows, ?string $search)
+    {
+        if (! ($search = trim((string) $search))) {
+            return $rows;
+        }
+
+        $needle = Str::lower($search);
+
+        return $rows->filter(function (array $row) use ($needle) {
+            $formatted = Str::lower(Carbon::parse($row['date'])->format('d M Y'));
+
+            return Str::contains(Str::lower($row['date']), $needle)
+                || Str::contains($formatted, $needle);
+        })->values();
     }
 }

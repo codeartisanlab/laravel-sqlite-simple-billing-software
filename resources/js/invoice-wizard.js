@@ -1,3 +1,5 @@
+import { initInvoiceLayoutChoice } from './invoice-layout-choice';
+
 const TOTAL_STEPS = 4;
 
 export function initInvoiceWizard(root) {
@@ -42,6 +44,19 @@ export function initInvoiceWizard(root) {
     const gstGrandTotal = root.querySelector('#gstGrandTotal');
     const defaultGstRate = parseFloat(root.dataset.defaultGstRate || '18');
     const reviewSummary = root.querySelector('#reviewSummary');
+    const previewUrl = root.dataset.previewUrl;
+    const defaultInvoiceLayout = root.dataset.defaultInvoiceLayout || 'classic';
+    const layoutChoiceRoot = root.querySelector('[data-invoice-layout-choice]');
+
+    let layoutChoice = null;
+
+    if (layoutChoiceRoot && previewUrl) {
+        layoutChoice = initInvoiceLayoutChoice(layoutChoiceRoot, {
+            previewUrl,
+            defaultLayout: defaultInvoiceLayout,
+            getForm: () => form,
+        });
+    }
 
     let currentStep = 1;
 
@@ -146,9 +161,9 @@ export function initInvoiceWizard(root) {
                     <input type="text" class="clay-input" placeholder="Item description" required>
                 </div>
                 <div class="lg:col-span-4">
-                    <label class="wizard-label item-amount-label text-orange-300">Amount (USD)</label>
+                    <label class="wizard-label item-amount-label text-orange-600">Amount (USD)</label>
                     <div class="flex">
-                        <span class="item-currency-symbol flex items-center rounded-l-2xl border border-r-0 border-white/10 bg-slate-900/70 px-3 text-sm font-bold text-slate-400">$</span>
+                        <span class="item-currency-symbol flex items-center rounded-l-2xl border border-r-0 border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-500">$</span>
                         <input type="number" step="0.01" min="0.01" class="clay-input !rounded-l-none item-amount-input" placeholder="0.00" required>
                     </div>
                 </div>
@@ -284,38 +299,38 @@ export function initInvoiceWizard(root) {
 
         const taxLines = tax.totalTax > 0
             ? `<div class="mt-3 space-y-1 text-sm">
-                ${tax.cgst > 0 ? `<div class="flex justify-between"><span class="text-slate-400">CGST</span><span>₹${tax.cgst.toFixed(2)}</span></div>` : ''}
-                ${tax.sgst > 0 ? `<div class="flex justify-between"><span class="text-slate-400">SGST</span><span>₹${tax.sgst.toFixed(2)}</span></div>` : ''}
-                ${tax.igst > 0 ? `<div class="flex justify-between"><span class="text-slate-400">IGST</span><span>₹${tax.igst.toFixed(2)}</span></div>` : ''}
+                ${tax.cgst > 0 ? `<div class="flex justify-between"><span class="text-slate-500">CGST</span><span>₹${tax.cgst.toFixed(2)}</span></div>` : ''}
+                ${tax.sgst > 0 ? `<div class="flex justify-between"><span class="text-slate-500">SGST</span><span>₹${tax.sgst.toFixed(2)}</span></div>` : ''}
+                ${tax.igst > 0 ? `<div class="flex justify-between"><span class="text-slate-500">IGST</span><span>₹${tax.igst.toFixed(2)}</span></div>` : ''}
                </div>`
             : '';
 
         const itemsHtml = items.map((item) => `
-            <div class="flex justify-between gap-4 border-b border-white/5 py-2 last:border-0">
-                <span class="text-slate-300">${escapeHtml(item.description)}</span>
-                <span class="font-semibold text-white">${currency}${parseFloat(item.amount || 0).toFixed(2)}</span>
+            <div class="flex justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+                <span class="text-slate-600">${escapeHtml(item.description)}</span>
+                <span class="font-semibold text-slate-900">${currency}${parseFloat(item.amount || 0).toFixed(2)}</span>
             </div>
         `).join('');
 
         reviewSummary.innerHTML = `
             <div class="review-card">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Invoice</p>
-                <p class="mt-1 font-mono text-lg font-bold text-white">${escapeHtml(root.querySelector('#invoice_no').value)}</p>
-                <p class="text-sm text-slate-400">${escapeHtml(root.querySelector('#invoice_date').value)} · ${escapeHtml(invoiceTypeLabel)}</p>
+                <p class="mt-1 font-mono text-lg font-bold text-slate-900">${escapeHtml(root.querySelector('#invoice_no').value)}</p>
+                <p class="text-sm text-slate-500">${escapeHtml(root.querySelector('#invoice_date').value)} · ${escapeHtml(invoiceTypeLabel)}</p>
             </div>
             <div class="review-card">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Client</p>
-                <p class="mt-1 text-lg font-bold text-white">${escapeHtml(clientNameField.value)}</p>
-                <p class="text-sm text-slate-400">${escapeHtml(addrField.value || '—')}</p>
-                <p class="text-sm text-slate-400">${escapeHtml(stateSelect.options[stateSelect.selectedIndex].text)}</p>
+                <p class="mt-1 text-lg font-bold text-slate-900">${escapeHtml(clientNameField.value)}</p>
+                <p class="text-sm text-slate-500">${escapeHtml(addrField.value || '—')}</p>
+                <p class="text-sm text-slate-500">${escapeHtml(stateSelect.options[stateSelect.selectedIndex].text)}</p>
             </div>
             <div class="review-card lg:col-span-2">
                 <p class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Line items</p>
                 ${itemsHtml}
                 ${taxLines}
-                <div class="mt-4 flex justify-between border-t border-white/10 pt-3">
-                    <span class="font-bold text-white">Total</span>
-                    <span class="text-xl font-extrabold text-orange-400">${currency}${total.toFixed(2)}</span>
+                <div class="mt-4 flex justify-between border-t border-slate-200 pt-3">
+                    <span class="font-bold text-slate-900">Total</span>
+                    <span class="text-xl font-extrabold text-orange-500">${currency}${total.toFixed(2)}</span>
                 </div>
             </div>
         `;
@@ -347,6 +362,7 @@ export function initInvoiceWizard(root) {
 
         if (currentStep === TOTAL_STEPS) {
             buildReviewSummary();
+            layoutChoice?.loadPreview();
         }
     }
 

@@ -6,9 +6,17 @@
 
 @section('content')
 <div class="glass-panel max-w-4xl p-6">
-    <p class="mb-6 text-sm text-amber-300">Draft invoices can be edited. Send from the detail page to lock amounts.</p>
+    <p class="mb-6 text-sm text-amber-700">Draft invoices can be edited. Send from the detail page to lock amounts.</p>
 
-    <form action="{{ route('invoices.update', $invoice) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+    <form
+        action="{{ route('invoices.update', $invoice) }}"
+        method="POST"
+        enctype="multipart/form-data"
+        id="invoiceEditForm"
+        class="space-y-6"
+        data-preview-url="{{ route('invoices.preview') }}"
+        data-default-invoice-layout="{{ $defaultInvoiceLayout }}"
+    >
         @csrf
         @method('PUT')
 
@@ -37,7 +45,7 @@
                 </select>
             </div>
             <div>
-                <label class="flex items-center gap-2 text-sm text-slate-300">
+                <label class="flex items-center gap-2 text-sm text-slate-600">
                     <input type="checkbox" name="apply_gst" value="1" @checked(old('apply_gst', $invoice->apply_gst))>
                     Apply GST
                 </label>
@@ -89,6 +97,16 @@
             </div>
             <button type="button" id="addItemBtn" class="btn-secondary mt-3 text-xs">+ Add item</button>
         </div>
+
+        @include('partials.invoice-layout-choice', [
+            'layouts' => $invoiceLayouts,
+            'defaultLayout' => $defaultInvoiceLayout,
+            'invoiceLayout' => $invoice->invoice_layout,
+            'previewInvoice' => $invoice,
+            'previewCompany' => $company,
+            'previewTax' => $layoutPreviewTax,
+            'previewLayout' => $layoutPreviewLayout,
+        ])
 
         <div class="flex gap-3">
             <button type="submit" class="btn-primary">Update draft</button>

@@ -1,13 +1,22 @@
 <?php
 
+use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DebitNoteController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
+
+$analyticsPath = trim(config('analytics.path', 'internal/demo-stats'), '/');
+
+Route::get($analyticsPath, [AnalyticsController::class, 'index'])->name('analytics.index');
+Route::post($analyticsPath.'/auth', [AnalyticsController::class, 'authenticate'])->name('analytics.authenticate');
+
+Route::get('/terms', [LegalController::class, 'terms'])->name('terms');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -26,6 +35,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid'])->name('invoices.mark-paid');
     Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
     Route::post('/invoices/gst-preview', [InvoiceController::class, 'gstPreview'])->name('invoices.gst-preview');
+    Route::post('/invoices/preview', [InvoiceController::class, 'preview'])->name('invoices.preview');
+    Route::patch('/invoices/{invoice}/layout', [InvoiceController::class, 'applyLayout'])->name('invoices.apply-layout');
     Route::get('/invoice/pdf/{id}', [InvoiceController::class, 'downloadPDF'])->name('invoice.pdf');
 
     Route::get('/invoices/{invoice}/credit-notes/create', [CreditNoteController::class, 'create'])->name('credit-notes.create');
@@ -40,6 +51,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+    Route::get('/settings/layout-preview', [SettingsController::class, 'layoutPreview'])->name('settings.layout-preview');
     Route::get('/settings/export', [SettingsController::class, 'export'])->name('settings.export');
     Route::post('/settings/import', [SettingsController::class, 'import'])->name('settings.import');
 

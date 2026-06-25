@@ -13,13 +13,15 @@
     class="invoice-wizard"
     id="invoiceWizard"
     data-store-url="{{ route('invoices.store') }}"
+    data-preview-url="{{ route('invoices.preview') }}"
+    data-default-invoice-layout="{{ $defaultInvoiceLayout }}"
     data-redirect-url="{{ route('invoices.index') }}"
     data-clients='@json($clientOptions)'
     data-default-gst-rate="{{ $defaultGstRate }}"
 >
     <div class="wizard-glass-shell w-full overflow-hidden">
         {{-- Stepper --}}
-        <div class="border-b border-white/10 px-4 py-5 sm:px-8 sm:py-6">
+        <div class="border-b border-slate-200 px-4 py-5 sm:px-8 sm:py-6">
             <div class="mb-5 grid grid-cols-4 gap-1 sm:flex sm:justify-between sm:gap-4">
                 @foreach ([
                     ['num' => 1, 'label' => 'Invoice'],
@@ -76,8 +78,8 @@
                         </div>
                         <div id="applyGstWrapper" class="hidden sm:col-span-2 lg:col-span-3">
                             <label class="wizard-label">GST on invoice</label>
-                            <label class="flex items-center gap-3 text-base font-medium text-slate-300">
-                                <input type="checkbox" id="applyGstField" name="apply_gst" value="1" class="h-5 w-5 rounded border-white/20 bg-slate-900 text-orange-500 focus:ring-orange-400/30">
+                            <label class="flex items-center gap-3 text-base font-medium text-slate-700">
+                                <input type="checkbox" id="applyGstField" name="apply_gst" value="1" class="h-5 w-5 rounded border-slate-300 bg-white text-orange-500 focus:ring-orange-400/30">
                                 Apply GST to this invoice
                             </label>
                             <p class="wizard-hint">Client GST can be saved without charging GST.</p>
@@ -128,7 +130,7 @@
 
                     <div class="mt-8 w-full">
                         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <p class="text-sm font-semibold text-slate-400">Items</p>
+                            <p class="text-sm font-semibold text-slate-500">Items</p>
                             <button type="button" id="addItemBtn" class="btn-cta-accent">+ Add item</button>
                         </div>
 
@@ -140,9 +142,9 @@
                                         <input type="text" name="items[0][description]" class="clay-input" value="Software Development Services" placeholder="Item description" required>
                                     </div>
                                     <div class="lg:col-span-4">
-                                        <label class="wizard-label item-amount-label text-orange-300">Amount (USD)</label>
+                                        <label class="wizard-label item-amount-label text-orange-600">Amount (USD)</label>
                                         <div class="flex">
-                                            <span class="item-currency-symbol flex items-center rounded-l-2xl border border-r-0 border-white/10 bg-slate-900/70 px-3 text-sm font-bold text-slate-400">$</span>
+                                            <span class="item-currency-symbol flex items-center rounded-l-2xl border border-r-0 border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-500">$</span>
                                             <input type="number" step="0.01" min="0.01" name="items[0][amount]" class="clay-input !rounded-l-none item-amount-input" placeholder="3500.00" required>
                                         </div>
                                     </div>
@@ -155,7 +157,7 @@
 
                         <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                             <div id="exchangeRateWrapper">
-                                <label class="wizard-label text-orange-300" for="exchangeRateField">Exchange rate (per USD)</label>
+                                <label class="wizard-label text-orange-600" for="exchangeRateField">Exchange rate (per USD)</label>
                                 <input type="number" step="0.0001" name="exchange_rate" id="exchangeRateField" class="clay-input" placeholder="91.6825">
                             </div>
                             <div>
@@ -166,16 +168,16 @@
 
                         <div class="mt-6 grid gap-4 lg:grid-cols-2">
                             <div class="clay-surface p-5 sm:text-right">
-                                <p class="text-sm font-semibold text-slate-400">Taxable value</p>
-                                <p id="invoiceSubtotal" class="text-3xl font-extrabold text-orange-400">$0.00</p>
+                                <p class="text-sm font-semibold text-slate-500">Taxable value</p>
+                                <p id="invoiceSubtotal" class="text-3xl font-extrabold text-orange-500">$0.00</p>
                             </div>
                             <div id="gstBreakdownPanel" class="clay-surface hidden p-5">
-                                <p class="mb-3 text-sm font-bold text-slate-300">GST breakdown</p>
+                                <p class="mb-3 text-sm font-bold text-slate-700">GST breakdown</p>
                                 <div class="space-y-2 text-sm">
-                                    <div class="flex justify-between"><span class="text-slate-400">CGST</span><span id="gstCgst" class="font-semibold text-white">₹0.00</span></div>
-                                    <div class="flex justify-between"><span class="text-slate-400">SGST</span><span id="gstSgst" class="font-semibold text-white">₹0.00</span></div>
-                                    <div class="flex justify-between"><span class="text-slate-400">IGST</span><span id="gstIgst" class="font-semibold text-white">₹0.00</span></div>
-                                    <div class="flex justify-between border-t border-white/10 pt-2"><span class="font-bold text-white">Grand total</span><span id="gstGrandTotal" class="text-lg font-extrabold text-orange-400">₹0.00</span></div>
+                                    <div class="flex justify-between"><span class="text-slate-500">CGST</span><span id="gstCgst" class="font-semibold text-slate-900">₹0.00</span></div>
+                                    <div class="flex justify-between"><span class="text-slate-500">SGST</span><span id="gstSgst" class="font-semibold text-slate-900">₹0.00</span></div>
+                                    <div class="flex justify-between"><span class="text-slate-500">IGST</span><span id="gstIgst" class="font-semibold text-slate-900">₹0.00</span></div>
+                                    <div class="flex justify-between border-t border-slate-200 pt-2"><span class="font-bold text-slate-900">Grand total</span><span id="gstGrandTotal" class="text-lg font-extrabold text-orange-500">₹0.00</span></div>
                                 </div>
                             </div>
                         </div>
@@ -189,9 +191,14 @@
 
                     <div id="reviewSummary" class="mt-8 grid w-full gap-4 lg:grid-cols-2"></div>
 
+                    @include('partials.invoice-layout-choice', [
+                        'layouts' => $invoiceLayouts,
+                        'defaultLayout' => $defaultInvoiceLayout,
+                    ])
+
                     <div class="mt-8 w-full lg:max-w-xl">
                         <label class="wizard-label" for="bank_receipt">Bank advice / receipt (optional)</label>
-                        <input type="file" name="bank_receipt" id="bank_receipt" class="clay-input file:mr-4 file:rounded-xl file:border-0 file:bg-orange-500/20 file:px-4 file:py-2 file:text-sm file:font-bold file:text-orange-200">
+                        <input type="file" name="bank_receipt" id="bank_receipt" class="clay-input file:mr-4 file:rounded-xl file:border-0 file:bg-orange-100 file:px-4 file:py-2 file:text-sm file:font-bold file:text-orange-700">
                         <p class="wizard-hint">Attach a bank receipt with this invoice.</p>
                     </div>
                 </div>

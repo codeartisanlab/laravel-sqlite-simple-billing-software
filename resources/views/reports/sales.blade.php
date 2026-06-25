@@ -19,13 +19,13 @@
             </tr>
         </thead>
         <tbody>
-            @forelse($rows as $row)
+            @forelse($paginatedRows as $row)
                 <tr>
-                    <td class="text-white">{{ \Carbon\Carbon::parse($row['date'])->format('d M Y') }}</td>
+                    <td class="text-slate-900">{{ \Carbon\Carbon::parse($row['date'])->format('d M Y') }}</td>
                     <td>{{ $row['invoice_count'] }}</td>
                     <td>₹{{ number_format($row['taxable_amount'], 2) }}</td>
                     <td>₹{{ number_format($row['total_tax'], 2) }}</td>
-                    <td class="font-medium text-white">₹{{ number_format($row['grand_total'], 2) }}</td>
+                    <td class="font-medium text-slate-900">₹{{ number_format($row['grand_total'], 2) }}</td>
                 </tr>
             @empty
                 <tr>
@@ -34,5 +34,6 @@
             @endforelse
         </tbody>
     </table>
+    @include('partials.pagination', ['paginator' => $paginatedRows])
 </div>
 @endsection
